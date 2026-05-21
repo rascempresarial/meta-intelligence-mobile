@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meta Intel">
+<meta name="theme-color" content="#060807">
+<title>Meta Intelligence — RASC</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060807;--surface:#0d110e;--surface2:#131a14;--surface3:#0a0d0b;
+  --border:rgba(0,210,100,.09);--border2:rgba(0,210,100,.2);
+  --text:#dff0e8;--muted:#4a6655;
+  --accent:#00c96e;--green:#00e57a;--red:#ff4d6a;--amber:#ffb340;
+  --mono:'DM Mono',monospace;--sans:'Geist',sans-serif;
+  --safe-top:env(safe-area-inset-top);--safe-bot:env(safe-area-inset-bottom);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg)}
+body{color:var(--text);font-family:var(--sans);font-size:15px;display:flex;flex-direction:column}
+::selection{background:rgba(0,201,110,.28)}
+::-webkit-scrollbar{display:none}
+
+/* ── STATUS BAR SAFE AREA ── */
+.status-bar{height:calc(var(--safe-top) + 10px);background:var(--bg);flex-shrink:0}
+
+/* ── HEADER ── */
+.hdr{padding:12px 20px 10px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;border-bottom:1px solid var(--border)}
+.logo-wrap{display:flex;align-items:center;gap:8px}
+.logo-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.logo-name{font-size:14px;font-weight:600}
+.logo-tag{font-size:9px;color:var(--accent);font-family:var(--mono);opacity:.9}
+.hdr-right{display:flex;align-items:center;gap:8px}
+.conn-pill{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);font-family:var(--mono);padding:3px 8px;border:1px solid var(--border);border-radius:20px}
+.conn-dot{width:5px;height:5px;border-radius:50%;background:var(--muted)}
+.conn-dot.live{background:var(--green);box-shadow:0 0 5px var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── BOTTOM NAV ── */
+.bottom-nav{display:flex;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;padding-bottom:calc(var(--safe-bot) + 4px)}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px 6px;cursor:pointer;transition:all .15s;gap:3px}
+.nav-item svg{width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:stroke .15s}
+.nav-item span{font-size:9px;color:var(--muted);font-family:var(--mono);letter-spacing:.04em;transition:color .15s}
+.nav-item.active svg{stroke:var(--accent)}
+.nav-item.active span{color:var(--accent)}
+
+/* ── CONTEÚDO ── */
+.content{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.page{display:none;padding:16px 16px 24px;min-height:100%}
+.page.active{display:block;animation:fadeUp .25s ease}
+
+/* ── COMPONENTES ── */
+.section-title{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.card-body{padding:14px 16px}
+.divider{height:1px;background:var(--border);margin:14px 0}
+
+/* ── BOTÕES ── */
+.btn-full{width:100%;padding:14px;background:var(--accent);border:none;border-radius:12px;color:#fff;font-family:var(--sans);font-size:15px;font-weight:600;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px;-webkit-appearance:none}
+.btn-full:active{transform:scale(.98);background:#00a855}
+.btn-full:disabled{background:var(--surface2);color:var(--muted);cursor:not-allowed;transform:none}
+.btn-full .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+.btn-full.loading .spinner{display:block}
+.btn-full.loading .btn-label{display:none}
+.btn-ghost{width:100%;padding:12px;background:none;border:1px solid var(--border2);border-radius:12px;color:var(--text);font-family:var(--sans);font-size:14px;cursor:pointer;transition:all .15s;-webkit-appearance:none}
+.btn-ghost:active{background:var(--surface2)}
+.btn-sm{padding:8px 14px;background:none;border:1px solid var(--border2);border-radius:8px;color:var(--accent);font-family:var(--mono);font-size:11px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.btn-sm:active{background:rgba(0,201,110,.1)}
+
+/* ── INPUTS ── */
+.field{margin-bottom:14px}
+.field label{display:block;font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:6px;letter-spacing:.06em;text-transform:uppercase}
+.field input,.field select,.field textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-family:var(--sans);font-size:15px;outline:none;-webkit-appearance:none;transition:border .12s}
+.field input:focus,.field select:focus{border-color:rgba(0,201,110,.4)}
+.field input::placeholder{color:var(--muted)}
+.field select option{background:var(--surface2)}
+
+/* ── DASHBOARD ── */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+.stat-label{font-size:9px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.stat-val{font-size:22px;font-weight:600;font-family:var(--mono)}
+.stat-sub{font-size:10px;color:var(--muted);margin-top:3px}
+
+.client-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:10px;transition:all .2s}
+.client-card:active{transform:scale(.99)}
+.cc-top{padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)}
+.cc-avatar{width:38px;height:38px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.cc-info{flex:1;min-width:0}
+.cc-name{font-size:14px;font-weight:600}
+.cc-niche{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:1px}
+.semaforo{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.semaforo.ok{background:var(--green);box-shadow:0 0 7px var(--green)}
+.semaforo.warn{background:var(--amber);box-shadow:0 0 7px var(--amber)}
+.semaforo.bad{background:var(--red);box-shadow:0 0 7px var(--red)}
+.semaforo.none{background:var(--muted)}
+.cc-metrics{display:grid;grid-template-columns:repeat(3,1fr)}
+.cc-metric{padding:10px 12px;border-right:1px solid var(--border)}
+.cc-metric:last-child{border-right:none}
+.ccm-label{font-size:9px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;margin-bottom:3px}
+.ccm-val{font-size:14px;font-weight:500;font-family:var(--mono)}
+.ccm-val.ok{color:var(--green)}.ccm-val.warn{color:var(--amber)}.ccm-val.bad{color:var(--red)}
+.cc-footer{padding:10px 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border)}
+.cc-last{font-size:10px;color:var(--muted);font-family:var(--mono)}
+
+/* ── ANÁLISE ── */
+.client-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;-webkit-overflow-scrolling:touch}
+.client-chip{display:flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--border);border-radius:20px;cursor:pointer;transition:all .12s;white-space:nowrap;flex-shrink:0}
+.client-chip.selected{border-color:var(--accent);background:rgba(0,201,110,.07)}
+.chip-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.chip-dot.ok{background:var(--green)}.chip-dot.warn{background:var(--amber)}.chip-dot.bad{background:var(--red)}
+.chip-name{font-size:13px;font-weight:500}
+
+/* Cards de resultado */
+.result-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:10px;animation:fadeUp .3s ease both}
+.rc-header{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.rc-name{font-size:14px;font-weight:600;line-height:1.3}
+.rc-meta{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+.status-badge{font-size:10px;font-weight:600;padding:3px 8px;border-radius:20px;font-family:var(--mono);flex-shrink:0;margin-top:2px}
+.badge-ok{background:rgba(0,229,122,.1);color:var(--green);border:1px solid rgba(0,229,122,.2)}
+.badge-warn{background:rgba(255,179,64,.1);color:var(--amber);border:1px solid rgba(255,179,64,.2)}
+.badge-bad{background:rgba(255,77,106,.1);color:var(--red);border:1px solid rgba(255,77,106,.2)}
+.metrics-row{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--border)}
+.mr-cell{padding:10px 12px;border-right:1px solid var(--border)}
+.mr-cell:last-child{border-right:none}
+.mr-label{font-size:9px;color:var(--muted);font-family:var(--mono);margin-bottom:2px}
+.mr-val{font-size:16px;font-weight:500;font-family:var(--mono)}
+.mr-val.ok{color:var(--green)}.mr-val.warn{color:var(--amber)}.mr-val.bad{color:var(--red)}
+.metrics-row2{display:grid;grid-template-columns:repeat(2,1fr);border-bottom:1px solid var(--border)}
+.rc-diag{padding:14px 16px}
+.diag-lbl{font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.diag-text{font-size:13px;line-height:1.6}
+.solutions{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.sol-item{display:flex;gap:8px;background:var(--surface2);border-radius:10px;padding:10px 12px;border:1px solid var(--border)}
+.sol-prio{font-size:9px;font-weight:600;font-family:var(--mono);padding:2px 6px;border-radius:4px;flex-shrink:0;margin-top:2px}
+.sol-p1{background:rgba(255,77,106,.12);color:var(--red)}
+.sol-p2{background:rgba(255,179,64,.12);color:var(--amber)}
+.sol-p3{background:rgba(0,201,110,.12);color:var(--accent)}
+.sol-body{flex:1}
+.sol-text{font-size:13px;line-height:1.5}
+.sol-action{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+
+.summary-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:12px;display:flex;align-items:center;gap:12px;animation:fadeUp .25s ease}
+.sum-icon{font-size:22px}
+.sum-text{font-size:13px;line-height:1.5;flex:1}
+.sum-stats{display:flex;gap:14px;margin-top:10px}
+.sstat{text-align:center}
+.sstat-val{font-size:18px;font-weight:600;font-family:var(--mono)}
+.sstat-lab{font-size:9px;color:var(--muted);font-family:var(--mono)}
+
+.error-box{background:rgba(255,77,106,.07);border:1px solid rgba(255,77,106,.2);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--red);font-family:var(--mono);display:none;margin-bottom:12px}
+
+/* ── HISTÓRICO ── */
+.hist-item{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+.hist-item:active{background:var(--surface2)}
+.hist-item:last-child{border-bottom:none}
+.hist-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.hist-dot.ok{background:var(--green)}.hist-dot.warn{background:var(--amber)}.hist-dot.bad{background:var(--red)}
+.hist-info{flex:1;min-width:0}
+.hist-date{font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:2px}
+.hist-resumo{font-size:13px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-meta{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);z-index:500;display:none;align-items:flex-end;justify-content:center;padding-bottom:var(--safe-bot)}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:20px 20px 0 0;padding:20px 20px calc(20px + var(--safe-bot));width:100%;max-height:85vh;overflow-y:auto}
+.modal-handle{width:36px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 16px}
+.modal-title{font-size:17px;font-weight:700;margin-bottom:14px}
+.modal-btns{display:flex;gap:8px;margin-top:16px}
+.modal-btn-primary{flex:1;padding:13px;background:var(--accent);border:none;border-radius:12px;color:#fff;font-family:var(--sans);font-size:15px;font-weight:600;cursor:pointer;-webkit-appearance:none}
+.modal-btn-ghost{padding:13px 16px;background:none;border:1px solid var(--border2);border-radius:12px;color:var(--muted);font-family:var(--sans);font-size:15px;cursor:pointer;-webkit-appearance:none}
+
+/* ── EMPTY STATES ── */
+.empty{text-align:center;padding:48px 24px}
+.empty-icon{font-size:44px;margin-bottom:12px}
+.empty-title{font-size:16px;font-weight:600;margin-bottom:6px}
+.empty-sub{font-size:13px;color:var(--muted);line-height:1.5}
+
+/* ── MODE TABS ── */
+.mode-tabs{display:flex;gap:3px;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:14px}
+.mode-tab{flex:1;padding:8px;text-align:center;font-size:13px;font-weight:500;border-radius:8px;cursor:pointer;color:var(--muted);transition:all .12s}
+.mode-tab.active{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+</style>
+</head>
+<body>
+
+<div class="status-bar"></div>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="logo-wrap">
+    <div class="logo-dot"></div>
+    <div>
+      <div class="logo-name">Meta Intelligence</div>
+      <div class="logo-tag">by RASC</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="conn-pill">
+      <div class="conn-dot" id="conn-dot"></div>
+      <span id="conn-label">conectando</span>
+    </div>
+  </div>
+</header>
+
+<!-- CONTEÚDO -->
+<div class="content">
+
+  <!-- PÁGINA DASHBOARD -->
+  <div class="page active" id="page-dash">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Clientes</div>
+        <div class="stat-val" id="ov-clients">—</div>
+        <div class="stat-sub" id="ov-clients-sub">cadastrados</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Alertas</div>
+        <div class="stat-val" id="ov-alerts" style="color:var(--red)">—</div>
+        <div class="stat-sub">campanhas críticas</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Gasto Total</div>
+        <div class="stat-val" id="ov-spend" style="font-size:18px">R$ —</div>
+        <div class="stat-sub">última análise</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">CPR Médio</div>
+        <div class="stat-val" id="ov-cpr" style="font-size:18px">R$ —</div>
+        <div class="stat-sub">ponderado</div>
+      </div>
+    </div>
+    <div class="section-title">Clientes</div>
+    <div id="clients-wrap"></div>
+  </div>
+
+  <!-- PÁGINA ANÁLISE -->
+  <div class="page" id="page-anal">
+    <div class="section-title">Cliente</div>
+    <div class="client-chips" id="client-chips"></div>
+
+    <div class="mode-tabs">
+      <div class="mode-tab active" id="tab-live" onclick="setMode('live')">API Real</div>
+      <div class="mode-tab" id="tab-demo" onclick="setMode('demo')">Demo</div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="field">
+          <label>Período</label>
+          <select id="date-preset">
+            <option value="yesterday">Ontem</option>
+            <option value="last_7d" selected>Últimos 7 dias</option>
+            <option value="last_14d">Últimos 14 dias</option>
+            <option value="last_30d">Últimos 30 dias</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Meta CPR (R$)</label>
+          <input type="number" id="target-cpr" value="3.00" step="0.5" inputmode="decimal">
+        </div>
+        <div class="error-box" id="error-box"></div>
+        <button class="btn-full" id="run-btn" onclick="runAnalysis()">
+          <div class="spinner"></div>
+          <span class="btn-label">⚡ Analisar Campanhas</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="results-wrap">
+      <div class="empty">
+        <div class="empty-icon">📊</div>
+        <div class="empty-title">Pronto para analisar</div>
+        <div class="empty-sub">Selecione um cliente e toque em Analisar</div>
+      </div>
+    </div>
+
+    <!-- Histórico -->
+    <div style="margin-top:20px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div class="section-title" style="margin:0">Histórico</div>
+        <button class="btn-sm" onclick="clearHistory()" style="color:var(--red);border-color:rgba(255,77,106,.25)">limpar</button>
+      </div>
+      <div class="card">
+        <div id="hist-empty" style="padding:16px;font-size:12px;color:var(--muted);font-family:var(--mono);text-align:center">Nenhuma análise ainda</div>
+        <div id="hist-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PÁGINA HISTÓRICO VAZIA (placeholder) -->
+
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <div class="nav-item active" id="nav-dash" onclick="goPage('dash')">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    <span>Dashboard</span>
+  </div>
+  <div class="nav-item" id="nav-anal" onclick="goPage('anal')">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <span>Análise</span>
+  </div>
+  <div class="nav-item" id="nav-tg" onclick="openTgQuick()">
+    <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+    <span>Telegram</span>
+  </div>
+</nav>
+
+<!-- MODAL TELEGRAM -->
+<div class="modal-overlay" id="tg-modal" onclick="if(event.target===this)closeTgModal()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📲 Enviar para Telegram</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:14px">Envie a última análise para o seu Telegram.</div>
+    <div class="field">
+      <label>Mensagem personalizada (opcional)</label>
+      <input type="text" id="tg-msg" placeholder="Ex: Análise semanal — César Imports">
+    </div>
+    <div class="error-box" id="tg-err"></div>
+    <div class="modal-btns">
+      <button class="modal-btn-ghost" onclick="closeTgModal()">Cancelar</button>
+      <button class="modal-btn-primary" id="tg-send-btn" onclick="confirmSendTelegram()">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CLAUDE_API = 'https://api.anthropic.com/v1/messages';
+const META_API   = 'https://graph.facebook.com/v19.0';
+const SUPA_URL   = 'https://odmopyluudtndpaicobp.supabase.co';
+const SUPA_KEY   = 'sb_publishable_iWHVpdNaYC39qrULD8rURA_hBUCcowh';
+const USER_ID    = 'alexsander_rasc';
+
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+let currentMode      = 'live';
+let selectedClientId = null;
+let _clientsCache    = null;
+let _histCache       = null;
+let _configCache     = null;
+let _lastEntry       = null;
+
+// ── SUPABASE ──────────────────────────────────────────
+async function sbFetchClients() {
+  const { data, error } = await sb.from('clientes').select('*').eq('user_id', USER_ID).order('created_at');
+  if (error) { console.error(error); return []; }
+  _clientsCache = data || []; return _clientsCache;
+}
+async function sbFetchHistory() {
+  const { data, error } = await sb.from('analises').select('*').eq('user_id', USER_ID).order('ts', { ascending: false }).limit(10);
+  if (error) { console.error(error); return []; }
+  _histCache = (data||[]).map(r => ({ ...r, targetCpr: r.target_cpr, clientName: r.client_name||'', n_camps: r.n_camps }));
+  return _histCache;
+}
+async function sbSaveHistory(entry) {
+  const row = { user_id: USER_ID, client_id: selectedClientId||null, client_name: entry.clientName||'', ts: entry.ts, date_preset: entry.datePreset||'', resumo: entry.resumo, total_spend: entry.total_spend, total_results: entry.total_results, avg_cpr: entry.avg_cpr, target_cpr: entry.targetCpr||null, n_camps: entry.n_camps, critical: entry.critical, warn: entry.warn, overall: entry.overall, campaigns: entry.campaigns, analysis: entry.analysis };
+  const { data, error } = await sb.from('analises').insert([row]).select().single();
+  if (error) throw error;
+  _histCache = null; return { ...entry, id: data.id };
+}
+async function sbLoadConfig() {
+  const { data } = await sb.from('configuracoes').select('*').eq('user_id', USER_ID).single();
+  _configCache = data || {}; return _configCache;
+}
+async function sbUpdateClientAnalysis(clientId, lastAnalysis) {
+  await sb.from('clientes').update({ last_analysis: lastAnalysis }).eq('id', clientId).eq('user_id', USER_ID);
+  _clientsCache = null;
+}
+async function sbClearHistory() {
+  await sb.from('analises').delete().eq('user_id', USER_ID); _histCache = null;
+}
+function getClients() { return _clientsCache || []; }
+function getHistory()  { return _histCache   || []; }
+function getConfig()   { return _configCache  || {}; }
+
+// ── STATUS ────────────────────────────────────────────
+function setStatus(live, label) {
+  document.getElementById('conn-dot').className = 'conn-dot' + (live ? ' live' : '');
+  document.getElementById('conn-label').textContent = label;
+}
+
+// ── NAVEGAÇÃO ─────────────────────────────────────────
+function goPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  ['dash','anal','tg'].forEach(n => {
+    document.getElementById('nav-' + n)?.classList.toggle('active', n === name);
+  });
+  if (name === 'dash') renderDashboard();
+  if (name === 'anal') { renderChips(); renderHistory(); }
+}
+
+// ── DASHBOARD ─────────────────────────────────────────
+function renderDashboard() {
+  const clients = getClients();
+  const withData = clients.filter(c => c.last_analysis);
+  const totalSpend = withData.reduce((s,c) => s + (c.last_analysis?.total_spend||0), 0);
+  const totalResults = withData.reduce((s,c) => s + (c.last_analysis?.total_results||0), 0);
+  const avgCpr = totalResults > 0 ? totalSpend / totalResults : 0;
+  const alerts = withData.filter(c => c.last_analysis?.overall === 'bad').length;
+
+  document.getElementById('ov-clients').textContent = clients.length;
+  document.getElementById('ov-clients-sub').textContent = withData.length + ' com análise';
+  document.getElementById('ov-spend').textContent = 'R$ ' + totalSpend.toFixed(2);
+  document.getElementById('ov-cpr').textContent = avgCpr > 0 ? 'R$ ' + avgCpr.toFixed(2) : 'R$ —';
+  document.getElementById('ov-alerts').textContent = alerts > 0 ? alerts : '✓';
+  document.getElementById('ov-alerts').style.color = alerts > 0 ? 'var(--red)' : 'var(--green)';
+
+  const wrap = document.getElementById('clients-wrap');
+  if (!clients.length) {
+    wrap.innerHTML = '<div class="empty"><div class="empty-icon">🏢</div><div class="empty-title">Sem clientes</div><div class="empty-sub">Cadastre clientes no desktop para ver aqui</div></div>';
+    return;
+  }
+  wrap.innerHTML = clients.map(c => {
+    const la = c.last_analysis;
+    const sem = la ? la.overall : 'none';
+    const cprClass = la ? (la.avg_cpr <= c.cpr ? 'ok' : la.avg_cpr <= c.cpr*1.3 ? 'warn' : 'bad') : '';
+    return `<div class="client-card" onclick="analyzeClient('${c.id}')">
+      <div class="cc-top">
+        <div class="cc-avatar">${c.emoji||'🏢'}</div>
+        <div class="cc-info"><div class="cc-name">${c.name}</div><div class="cc-niche">${c.niche||'sem nicho'}</div></div>
+        <div class="semaforo ${sem}"></div>
+      </div>
+      <div class="cc-metrics">
+        <div class="cc-metric"><div class="ccm-label">CPR</div><div class="ccm-val ${cprClass}">${la?'R$ '+la.avg_cpr.toFixed(2):'—'}</div></div>
+        <div class="cc-metric"><div class="ccm-label">Gasto</div><div class="ccm-val">${la?'R$ '+la.total_spend.toFixed(2):'—'}</div></div>
+        <div class="cc-metric"><div class="ccm-label">Result.</div><div class="ccm-val">${la?la.total_results:'—'}</div></div>
+      </div>
+      <div class="cc-footer">
+        <div class="cc-last">${la?'Analisado '+new Date(la.ts||la).toLocaleDateString('pt-BR'):'Sem análise'}</div>
+        <button class="btn-sm" onclick="event.stopPropagation();analyzeClient('${c.id}')">Analisar →</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function analyzeClient(id) {
+  selectedClientId = id;
+  const c = getClients().find(c => c.id === id);
+  if (c) document.getElementById('target-cpr').value = c.cpr || 3;
+  goPage('anal');
+  renderChips();
+}
+
+// ── CHIPS ─────────────────────────────────────────────
+function renderChips() {
+  const clients = getClients();
+  const el = document.getElementById('client-chips');
+  if (!clients.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted);font-family:var(--mono);padding:8px 0">Sem clientes — cadastre no desktop</div>'; return; }
+  el.innerHTML = clients.map(c => {
+    const la = c.last_analysis;
+    const dot = la ? la.overall : 'none';
+    return `<div class="client-chip ${selectedClientId===c.id?'selected':''}" onclick="selectClient('${c.id}')">
+      <div class="chip-dot ${dot}"></div>
+      <span class="chip-name">${c.emoji||'🏢'} ${c.name}</span>
+    </div>`;
+  }).join('');
+}
+
+function selectClient(id) {
+  selectedClientId = id;
+  const c = getClients().find(c => c.id === id);
+  if (c) document.getElementById('target-cpr').value = c.cpr || 3;
+  renderChips();
+}
+
+function setMode(m) {
+  currentMode = m;
+  document.getElementById('tab-live').classList.toggle('active', m==='live');
+  document.getElementById('tab-demo').classList.toggle('active', m==='demo');
+}
+
+// ── META API ──────────────────────────────────────────
+async function fetchMetaCampaigns(token, accountId, datePreset) {
+  const fields = ['campaign_name','campaign_id','objective','spend','impressions','reach','clicks','ctr','cpc','cpm','frequency','actions','cost_per_action_type'].join(',');
+  const params = new URLSearchParams({ access_token:token, level:'campaign', date_preset:datePreset, fields, filtering:JSON.stringify([{field:'campaign.effective_status',operator:'IN',value:['ACTIVE']}]), limit:30 });
+  const resp = await fetch(`${META_API}/${accountId}/insights?${params}`);
+  const data = await resp.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.data || [];
+}
+
+function normalizeCampaign(c, targetCpr) {
+  const spend=parseFloat(c.spend||0), ctr=parseFloat(c.ctr||0), cpc=parseFloat(c.cpc||0), cpm=parseFloat(c.cpm||0), freq=parseFloat(c.frequency||0), reach=parseInt(c.reach||0);
+  let cpr=parseFloat(c.cost_per_result||0), results=parseInt(c.results||0);
+  if (!cpr && c.cost_per_action_type) {
+    const types=['onsite_conversion.messaging_conversation_started_7d','lead','purchase','omni_initiated_checkout'];
+    for (const a of c.cost_per_action_type) { if (types.includes(a.action_type)) { cpr=parseFloat(a.value||0); break; } }
+  }
+  if (!results && spend && cpr) results=Math.round(spend/cpr);
+  const desvio = targetCpr ? ((cpr-targetCpr)/targetCpr*100) : 0;
+  return {...c, spend, ctr, cpc, cpm, freq, cpr, results, desvio, reach};
+}
+
+// ── CLAUDE ────────────────────────────────────────────
+async function analyzeWithClaude(campaigns, targetCpr, clientCtx, claudeKey) {
+  const dataBlock = campaigns.map(c =>
+    `CAMPANHA: ${c.campaign_name}\n  Gasto: R$ ${c.spend.toFixed(2)} | CPR: R$ ${c.cpr.toFixed(2)}${targetCpr?` (meta R$ ${targetCpr})`:''} | CTR: ${c.ctr.toFixed(2)}% | Freq: ${c.freq.toFixed(1)}`
+  ).join('\n');
+  const prompt = `Especialista Meta Ads. Retorne APENAS JSON:\n{"resumo_geral":"string","campanhas":[{"id":"campaign_id","diagnostico":"string","status":"ok|warn|bad","solucoes":[{"prioridade":"P1|P2|P3","titulo":"string","acao":"string"}]}]}\nok=CPR<=meta e freq<3; warn=CPR até 30% acima OU freq 3-3.5; bad=CPR>30% OU freq>3.5. Máx 3 soluções/campanha.\n${clientCtx?`Contexto: ${clientCtx}`:''}\n${dataBlock}`;
+  const resp = await fetch(CLAUDE_API, {
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-api-key':claudeKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:3000,messages:[{role:'user',content:prompt}]})
+  });
+  const data = await resp.json();
+  if (data.error) throw new Error(data.error.message);
+  let raw = data.content[0].text.trim().replace(/```json|```/g,'');
+  const fb=raw.indexOf('{'), lb=raw.lastIndexOf('}');
+  if (fb!==-1) raw=raw.slice(fb,lb+1);
+  return JSON.parse(raw);
+}
+
+// ── RENDER RESULTADOS ─────────────────────────────────
+function renderResults(campaigns, analysis, targetCpr) {
+  const wrap = document.getElementById('results-wrap');
+  const total_spend = campaigns.reduce((s,c)=>s+c.spend,0);
+  const total_results = campaigns.reduce((s,c)=>s+c.results,0);
+  const avg_cpr = total_results>0?total_spend/total_results:0;
+  const critical = analysis.campanhas.filter(c=>c.status==='bad').length;
+
+  const getBadge = s => s==='ok'?'badge-ok':s==='warn'?'badge-warn':'badge-bad';
+  const getBadgeTxt = s => s==='ok'?'No alvo':s==='warn'?'Atenção':'Crítico';
+  const getPrio = p => p==='P1'?'sol-p1':p==='P2'?'sol-p2':'sol-p3';
+
+  let html = `<div class="summary-card">
+    <div class="sum-icon">📊</div>
+    <div style="flex:1">
+      <div style="font-weight:600;font-size:14px;margin-bottom:8px">${analysis.resumo_geral}</div>
+      <div class="sum-stats">
+        <div class="sstat"><div class="sstat-val">R$ ${total_spend.toFixed(2)}</div><div class="sstat-lab">gasto</div></div>
+        <div class="sstat"><div class="sstat-val" style="color:${avg_cpr>targetCpr*1.3?'var(--red)':avg_cpr>targetCpr?'var(--amber)':'var(--green)'}">R$ ${avg_cpr.toFixed(2)}</div><div class="sstat-lab">CPR médio</div></div>
+        <div class="sstat"><div class="sstat-val">${total_results}</div><div class="sstat-lab">resultados</div></div>
+      </div>
+    </div>
+  </div>`;
+
+  campaigns.forEach((c,i) => {
+    const ai = analysis.campanhas.find(a=>a.id===c.campaign_id)||analysis.campanhas[i]||{};
+    const status = ai.status||'warn';
+    const cprClass = !targetCpr?'':c.cpr<=targetCpr?'ok':c.cpr<=targetCpr*1.3?'warn':'bad';
+    const ctrClass = c.ctr>=2?'ok':c.ctr>=1?'warn':'bad';
+    const freqClass = c.freq<2.5?'ok':c.freq<3.5?'warn':'bad';
+    html += `<div class="result-card" style="animation-delay:${i*.07}s">
+      <div class="rc-header">
+        <div><div class="rc-name">${c.campaign_name}</div><div class="rc-meta">${c.objective} · R$ ${c.spend.toFixed(2)}</div></div>
+        <span class="status-badge ${getBadge(status)}">${getBadgeTxt(status)}</span>
+      </div>
+      <div class="metrics-row">
+        <div class="mr-cell"><div class="mr-label">CPR</div><div class="mr-val ${cprClass}">R$ ${c.cpr.toFixed(2)}</div></div>
+        <div class="mr-cell"><div class="mr-label">CTR</div><div class="mr-val ${ctrClass}">${c.ctr.toFixed(2)}%</div></div>
+        <div class="mr-cell"><div class="mr-label">Freq.</div><div class="mr-val ${freqClass}">${c.freq.toFixed(1)}</div></div>
+      </div>
+      <div class="rc-diag">
+        ${ai.diagnostico?`<div class="diag-lbl">Diagnóstico</div><div class="diag-text">${ai.diagnostico}</div>`:''}
+        ${ai.solucoes?.length?`<div class="solutions">${ai.solucoes.map(s=>`<div class="sol-item"><span class="sol-prio ${getPrio(s.prioridade)}">${s.prioridade}</span><div class="sol-body"><div class="sol-text">${s.titulo}</div><div class="sol-action">${s.acao}</div></div></div>`).join('')}</div>`:''}
+      </div>
+    </div>`;
+  });
+  wrap.innerHTML = html;
+}
+
+// ── ANÁLISE PRINCIPAL ─────────────────────────────────
+async function runAnalysis() {
+  const btn = document.getElementById('run-btn');
+  btn.classList.add('loading'); btn.disabled=true;
+  document.getElementById('error-box').style.display='none';
+  const targetCpr = parseFloat(document.getElementById('target-cpr').value)||null;
+  const datePreset = document.getElementById('date-preset').value;
+
+  let token='', account='', clientCtx='';
+  if (selectedClientId) {
+    const c = getClients().find(c=>c.id===selectedClientId);
+    if (c) { token=c.token; account=c.acct; clientCtx=c.ctx||''; }
+  }
+
+  try {
+    let rawCampaigns;
+    if (currentMode==='demo') { setStatus(true,'demo'); rawCampaigns=getDemoData(); }
+    else {
+      if (!token||!account) throw new Error('Selecione um cliente.');
+      setStatus(true,'buscando campanhas…');
+      rawCampaigns = await fetchMetaCampaigns(token, account, datePreset);
+      if (!rawCampaigns.length) throw new Error('Nenhuma campanha ativa no período.');
+    }
+    setStatus(true,'analisando com Claude…');
+    const campaigns = rawCampaigns.map(c=>normalizeCampaign(c,targetCpr));
+    const claudeKey = getConfig().claude_key||'';
+    let analysis;
+    if (currentMode==='demo'&&!claudeKey) {
+      analysis = {resumo_geral:'Demo — retargeting eficiente, tráfego frio precisa atenção.',campanhas:[{id:'demo_001',status:'warn',diagnostico:'CPR 27% acima da meta. CTR saudável.',solucoes:[{prioridade:'P1',titulo:'Reduzir orçamento',acao:'De R$ 50 para R$ 40 por 48h'}]},{id:'demo_002',status:'bad',diagnostico:'CTR < 1% — problema no criativo.',solucoes:[{prioridade:'P1',titulo:'Pausar criativos',acao:'Substituir por anúncios com CTA direto'}]},{id:'demo_003',status:'ok',diagnostico:'CPR excelente. Frequência alta — monitorar.',solucoes:[{prioridade:'P2',titulo:'Rotacionar criativos',acao:'3 novos criativos nos próximos 3 dias'}]}]};
+    } else {
+      analysis = await analyzeWithClaude(campaigns, targetCpr, clientCtx, claudeKey);
+    }
+    setStatus(true,'atualizado');
+    renderResults(campaigns, analysis, targetCpr);
+    const entry = await saveToHistory(campaigns, analysis, targetCpr, clientCtx, datePreset);
+    _lastEntry = entry;
+    if (selectedClientId) {
+      await sbUpdateClientAnalysis(selectedClientId, entry);
+      await sbFetchClients();
+    }
+  } catch(err) {
+    setStatus(false,'erro');
+    const eb = document.getElementById('error-box');
+    eb.textContent='Erro: '+err.message; eb.style.display='block';
+  } finally { btn.classList.remove('loading'); btn.disabled=false; }
+}
+
+function getDemoData() {
+  return [
+    {campaign_id:'demo_001',campaign_name:'César Imports — iPhone',objective:'MESSAGES',spend:'287.50',impressions:'38400',reach:'18200',clicks:'468',ctr:'1.22',cpc:'0.61',cpm:'7.49',frequency:'2.11',cost_per_result:'3.82',results:75},
+    {campaign_id:'demo_002',campaign_name:'César Imports — Acessórios',objective:'LINK_CLICKS',spend:'143.00',impressions:'21600',reach:'9800',clicks:'194',ctr:'0.90',cpc:'0.74',cpm:'6.62',frequency:'2.20',cost_per_result:'4.60',results:31},
+    {campaign_id:'demo_003',campaign_name:'Retargeting Quente',objective:'MESSAGES',spend:'95.00',impressions:'8900',reach:'2100',clicks:'201',ctr:'2.26',cpc:'0.47',cpm:'10.67',frequency:'4.24',cost_per_result:'2.18',results:43},
+  ];
+}
+
+// ── HISTÓRICO ─────────────────────────────────────────
+async function saveToHistory(campaigns, analysis, targetCpr, clientCtx, datePreset) {
+  const total_spend=campaigns.reduce((s,c)=>s+c.spend,0), total_results=campaigns.reduce((s,c)=>s+c.results,0);
+  const avg_cpr=total_results>0?total_spend/total_results:0;
+  const critical=analysis.campanhas.filter(c=>c.status==='bad').length, warn=analysis.campanhas.filter(c=>c.status==='warn').length;
+  const overall=critical>0?'bad':warn>0?'warn':'ok';
+  const clientName=selectedClientId?(getClients().find(c=>c.id===selectedClientId)||{}).name||'':'';
+  const entry={ts:new Date().toISOString(),datePreset,clientCtx:clientCtx||'',clientName,targetCpr:targetCpr||null,resumo:analysis.resumo_geral,total_spend,total_results,avg_cpr,n_camps:campaigns.length,critical,warn,overall,campaigns,analysis};
+  const saved = await sbSaveHistory(entry);
+  await sbFetchHistory();
+  renderHistory();
+  return saved;
+}
+
+async function clearHistory() {
+  if (!confirm('Apagar todo o histórico?')) return;
+  await sbClearHistory(); await sbFetchHistory(); renderHistory();
+}
+
+function restoreFromHistory(id) {
+  const entry = getHistory().find(h=>h.id===id);
+  if (!entry) return;
+  _lastEntry = entry;
+  renderResults(entry.campaigns, entry.analysis, entry.targetCpr);
+  document.getElementById('results-wrap').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function renderHistory() {
+  const hist = getHistory();
+  const emptyEl = document.getElementById('hist-empty');
+  const listEl  = document.getElementById('hist-list');
+  if (!hist.length) { emptyEl.style.display='block'; listEl.innerHTML=''; return; }
+  emptyEl.style.display='none';
+  listEl.innerHTML = hist.map(h => {
+    const dt=new Date(h.ts).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'});
+    const tm=new Date(h.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    return `<div class="hist-item" onclick="restoreFromHistory(${h.id})">
+      <div class="hist-dot ${h.overall}"></div>
+      <div class="hist-info">
+        <div class="hist-date">${dt} ${tm}${h.clientName?' · '+h.clientName:''}</div>
+        <div class="hist-resumo">${h.resumo.length>65?h.resumo.slice(0,62)+'…':h.resumo}</div>
+        <div class="hist-meta">${h.n_camps} camp. · R$ ${h.total_spend.toFixed(2)} · CPR R$ ${h.avg_cpr.toFixed(2)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── TELEGRAM ──────────────────────────────────────────
+function openTgQuick() {
+  document.getElementById('tg-msg').value='';
+  document.getElementById('tg-err').style.display='none';
+  document.getElementById('tg-modal').classList.add('open');
+}
+function closeTgModal() { document.getElementById('tg-modal').classList.remove('open'); }
+
+async function confirmSendTelegram() {
+  const cfg = getConfig();
+  const token = cfg.tg_token, chat = cfg.tg_chat;
+  const errEl = document.getElementById('tg-err');
+  const btn   = document.getElementById('tg-send-btn');
+  errEl.style.display='none';
+  if (!token||!chat) { errEl.textContent='Telegram não configurado. Configure no desktop.'; errEl.style.display='block'; return; }
+  const entry = _lastEntry || getHistory()[0];
+  if (!entry) { errEl.textContent='Nenhuma análise disponível para enviar.'; errEl.style.display='block'; return; }
+  btn.disabled=true; btn.textContent='Enviando…';
+  const customMsg = document.getElementById('tg-msg').value.trim();
+  const dt=new Date(entry.ts).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'});
+  const em=entry.overall==='ok'?'🟢':entry.overall==='warn'?'🟡':'🔴';
+  const msg=`${em} *Meta Intelligence — Relatório*\n${entry.clientName?`👤 ${entry.clientName}\n`:''}📅 ${dt}${customMsg?'\n💬 '+customMsg:''}\n\n📊 ${entry.resumo}\n\n💰 Gasto: R$ ${entry.total_spend.toFixed(2)}\n🎯 CPR médio: R$ ${entry.avg_cpr.toFixed(2)}\n📈 Resultados: ${entry.total_results}\n🚨 Críticas: ${entry.critical}\n\n_via Meta Intelligence Mobile · RASC_`;
+  try {
+    const resp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:msg,parse_mode:'Markdown'})});
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.description);
+    btn.textContent='✓ Enviado!';
+    setTimeout(closeTgModal, 1500);
+  } catch(e) {
+    errEl.textContent='Erro: '+e.message; errEl.style.display='block';
+    btn.disabled=false; btn.textContent='Enviar';
+  }
+}
+
+// ── INIT ──────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  setStatus(false,'conectando…');
+  try {
+    await Promise.all([sbFetchClients(), sbFetchHistory(), sbLoadConfig()]);
+    setStatus(true,'conectado');
+  } catch(e) {
+    setStatus(false,'erro');
+  }
+  renderDashboard();
+  renderHistory();
+  renderChips();
+});
+</script>
+</body>
+</html>
